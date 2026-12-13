@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.4] — 2026-12-12 — Runs as a desktop app; survives Python upgrades
+
+The app had stopped launching: Ubuntu moved the system Python from 3.12 to 3.14,
+and `.venv` pointed at `/bin/python3.12`, which no longer exists.
+
+- **Rebuilt the venv on Python 3.14** (PySide6 6.12) and added **`setup-venv.sh`**
+  to rebuild it from scratch in one command.
+- **`run.sh` heals itself:** if the venv is missing or broken it runs
+  `setup-venv.sh` (with a desktop notification, since there's no terminal when
+  started from the app grid). It no longer runs `pip install` on every launch —
+  only when `requirements.txt` changed — so it starts faster and works offline.
+- **App-grid launcher:** `./install-desktop.sh` (and `--remove`) installs a
+  `.desktop` entry plus a new app icon (`assets/io.github.mnavas.VideoBuilder.svg`).
+  `main.py` sets the desktop file name and window icon so GNOME shows the right
+  icon in the dock.
+
 ## [0.2.3] — 2026-07-25 — Investigated "export hangs on a long video"; 2.4x faster + honest progress
 
 User report: a tester's 3-minute video export appeared to hang; reproducing with a 1-minute video

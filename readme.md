@@ -21,13 +21,25 @@ source .venv/bin/activate   # on Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+## Install as an app (Linux / GNOME)
+
+```bash
+./install-desktop.sh            # adds "VideoBuilder" to your app grid (sets up .venv if needed)
+./install-desktop.sh --remove   # removes it again
+```
+
+`run.sh` checks the Python environment on every start and rebuilds it with
+`./setup-venv.sh` if it is missing or broken (for example after a system Python
+upgrade), so the app keeps working from the app grid.
+
 ## Run
 
 ```bash
 ./run.sh
 ```
 
-`run.sh` creates the venv and installs dependencies on first use, then launches the app.
+`run.sh` creates the venv on first use (or rebuilds it if it broke, e.g. after a
+system Python upgrade), updates it when `requirements.txt` changes, then launches the app.
 Equivalent manual steps:
 
 ```bash
