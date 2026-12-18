@@ -1,5 +1,79 @@
 # Changelog
 
+## [0.3.0] — 2026-12-17 — Redesigned workspace, live playback, inspector, export dialog
+
+### Workspace
+- **Layout:** a dark editor layout with an orange accent and one window: media bin,
+  viewer and inspector side by side, with the timeline below.
+- **Top bar:** shows the project name and whether it's saved, undo/redo, the video
+  format, **Render preview**, and **Export video** as the main button.
+- **Menus:** File, Edit, View and Help, plus **Open recent**.
+- **One window:** New and Open now replace the project in the same window instead of
+  opening extra windows, and ask before unsaved changes are lost. Dropping a project
+  file on the window opens it.
+- **Confirmations, not pop-ups:** "Saved", "Added 3 clips · Ctrl+Z to undo",
+  "Deleted 2 clips" and errors such as "Select a clip to split" now appear in the
+  status bar instead of a dialog.
+- **Shortcuts:** Space, arrows, Home/End, S, T, Del, Ctrl+A/E/I/N/O/S, a shortcuts
+  sheet on F1 or ?, and Ctrl+scroll to zoom the timeline.
+
+### Media bin
+- **Tiles:** each tile shows a thumbnail (or a waveform for music), a type badge
+  (VIDEO, PHOTO, MUSIC) and the length.
+- **Empty bin:** shows a drop zone you can click to choose files.
+- **Folders:** importing a folder scans it, and anything that isn't media is skipped
+  with a note.
+- **Adding to the timeline:** double-click or Enter adds the selected items to the end.
+
+### Viewer (new): watch the timeline without rendering
+- **Live playback:** plays photos, video (with its sound), titles and music from the
+  playhead, and the playhead follows. Scrubbing shows the frame under it.
+- **Matches the export:** titles are drawn the way they export, and the picture takes
+  the project's shape (letterboxed).
+- **Source preview:** clicking a media-bin item previews that file, and **Back to
+  timeline** returns. **Render preview** renders the exact export (crossfades
+  included) and plays it.
+
+### Inspector (new)
+- **One clip:** length, where it starts in the file, volume (0–200%, with mute) and
+  the crossfade with the clip before. Changing the crossfade moves later clips to
+  keep their spacing.
+- **Titles:** text, size (small, medium, large) and position (top, middle, bottom).
+  **T** adds a title at the playhead with no dialogs.
+- **Several clips:** one length for all, **Pack tight** and delete. This replaces
+  the old "Set Duration for Selected" row.
+- **Nothing selected:** the project's name, video format, statistics and tips.
+
+### Timeline
+- **New bar:** Split, Delete, Title, Pack tight, a Snap switch, a timecode, a zoom
+  slider and Fit.
+- **Clips:** clips are coloured by type, photos and videos show a filmstrip, music
+  shows its waveform, and crossfades are marked with ✕ over the overlap.
+- **Tracks and playhead:** track headers have colour and an icon, the ruler is dark,
+  and the playhead has a handle.
+
+### Export
+- **Export dialog:** choose the format (landscape 720p or 1080p, vertical 1080×1920
+  or square) and the quality (smaller, standard, high). It shows the length,
+  resolution and an estimated size before saving.
+- **Cancel:** the export can be cancelled, and the partial file is removed.
+- **When it finishes:** you can **Play it** or **Show in folder**.
+- **Per-clip volume:** the volume set in the inspector is applied to each clip,
+  music included. Title size and position scale with the video's height.
+
+### Fixed (both broken before this release)
+- **Crossfade after a plain cut:** exports failed with ffmpeg 8 ("timebase do not
+  match" in xfade). Every segment now uses one time base.
+- **Titles with ":" or "%":** they silently disappeared from the export. Title text
+  now reaches ffmpeg through a file, with expansion off.
+
+### Tests
+- **New pytest suite (13 tests):** real ffmpeg exports (crossfades, titles, volume,
+  vertical format, cancelling) and the window driven offscreen (importing, adding,
+  the inspector, live playback, split/delete, save/open/new, format changes, the
+  export dialog).
+- **Removed:** the old preview player.
+
 ## [0.2.4] — 2026-12-12 — Runs as a desktop app; survives Python upgrades
 
 The app had stopped launching: Ubuntu moved the system Python from 3.12 to 3.14,

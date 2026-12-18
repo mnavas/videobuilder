@@ -35,6 +35,9 @@ class Clip:
     in_point: float = 0.0
     out_point: float = 0.0
     text: Optional[str] = None
+    volume: float = 1.0            # 0..2 for clips with sound (1 = unchanged)
+    title_size: str = "medium"     # titles: small | medium | large
+    title_position: str = "bottom"  # titles: top | middle | bottom
 
     @property
     def duration(self) -> float:
@@ -52,6 +55,9 @@ class Clip:
             "in_point": self.in_point,
             "out_point": self.out_point,
             "text": self.text,
+            "volume": self.volume,
+            "title_size": self.title_size,
+            "title_position": self.title_position,
         }
 
     @staticmethod
@@ -63,6 +69,9 @@ class Clip:
             in_point=data.get("in_point", 0.0),
             out_point=data.get("out_point", 0.0),
             text=data.get("text"),
+            volume=data.get("volume", 1.0),
+            title_size=data.get("title_size", "medium"),
+            title_position=data.get("title_position", "bottom"),
         )
 
 
@@ -80,6 +89,25 @@ class Track:
             kind=TrackKind(data["kind"]),
             clips=[Clip.from_dict(c) for c in data.get("clips", [])],
         )
+
+
+# Video formats offered in the app: (key, label, width, height)
+FORMATS = [
+    ("720p", "Landscape 720p", 1280, 720),
+    ("1080p", "Landscape 1080p", 1920, 1080),
+    ("vertical", "Vertical 1080×1920 (Reels, TikTok, Shorts)", 1080, 1920),
+    ("square", "Square 1080×1080", 1080, 1080),
+]
+
+# Title font size as a fraction of the video height (36 px at 720p = medium).
+TITLE_SIZES = {"small": 0.035, "medium": 0.05, "large": 0.075}
+
+
+def format_key(width: int, height: int) -> str:
+    for key, _label, w, h in FORMATS:
+        if (w, h) == (width, height):
+            return key
+    return "custom"
 
 
 @dataclass

@@ -389,7 +389,7 @@
 <section class="hero">
   <div class="hero-badge">🎬 Open source · Desktop app</div>
   <h1>Build videos from clips and photos<br/><span class="highlight">on one simple timeline</span></h1>
-  <p>Drop in video clips, photos, music, and titles. Drag to arrange, overlap to crossfade, press play to preview, export to MP4. No learning curve, no subscription.</p>
+  <p>Drop in video clips, photos, music, and titles. Drag to arrange, overlap to crossfade, press Space to watch it play — no rendering first — and export to MP4 in landscape, vertical or square. No learning curve, no subscription.</p>
   <div class="hero-actions">
     <a href="https://github.com/mnavas/videobuilder" class="btn btn-primary">⬇ Get started on GitHub</a>
     <a href="docs/installation.md" class="btn btn-outline">Read the docs</a>
@@ -402,7 +402,7 @@
     <span>📄 MIT License</span>
   </div>
   <div class="hero-screenshot">
-    <img src="docs/main.jpg" alt="VideoBuilder — timeline editor with media pool, preview, and three tracks" />
+    <img src="docs/main.jpg" alt="VideoBuilder: media bin, live viewer with a title over a photo, inspector, and a timeline with photos, a video, music and a title" />
   </div>
 </section>
 
@@ -418,13 +418,13 @@
       <div class="feature-card">
         <div class="feature-icon">🎞</div>
         <h3>Three-track timeline</h3>
-        <p>Video, audio, and titles on separate tracks. Drag clips to arrange, drag edges to trim, press S to split at the playhead, Delete to remove. Snapping keeps everything aligned.</p>
+        <p>Video, music, and titles on separate tracks with thumbnails and waveforms. Drag clips to arrange, drag edges to trim, press S to split at the playhead, Delete to remove. Snapping keeps everything aligned.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">✨</div>
         <h3>Crossfades by overlap</h3>
-        <p>Drag one clip over the end of another — the overlap automatically becomes a crossfade of exactly that length. What you see on the timeline is what exports. No transition menus.</p>
+        <p>Drag one clip over the end of another — the overlap becomes a crossfade of exactly that length, marked on the clip. Or type the crossfade length in the inspector. No transition menus.</p>
       </div>
 
       <div class="feature-card">
@@ -435,14 +435,14 @@
 
       <div class="feature-card">
         <div class="feature-icon">⏱</div>
-        <h3>Bulk timing control</h3>
-        <p>Ctrl+A or Ctrl-click to select several clips, type a new duration, done. "Pack Clips Tight" closes gaps and resolves overlaps so playback is always smooth.</p>
+        <h3>An inspector for every clip</h3>
+        <p>Click a clip to set its length, where it starts in the file, its volume and its crossfade. Select several and give them all the same length in one step. "Pack tight" closes every gap.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">📝</div>
         <h3>Titles</h3>
-        <p>Double-click the Titles row to add text at any point; double-click an existing title to edit it. Rendered with ffmpeg drawtext, boxed and centered, exactly as previewed.</p>
+        <p>Press T to add a title at the playhead, then type it in the inspector and pick its size and position (top, middle, bottom). It shows in the viewer exactly where it will export.</p>
       </div>
 
       <div class="feature-card">
@@ -453,20 +453,20 @@
 
       <div class="feature-card">
         <div class="feature-icon">▶️</div>
-        <h3>Full-video preview</h3>
-        <p>One button renders the entire timeline — clips, crossfades, titles, and music blended together — and plays it in the preview pane. Pixel-for-pixel what Export will produce.</p>
+        <h3>Watch it live</h3>
+        <p>Press Space and the viewer plays your timeline straight away — photos, video, titles and music — with the playhead following along. "Render preview" still renders the exact export when you want to check crossfades.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">↩️</div>
         <h3>Undo &amp; unsaved-changes safety</h3>
-        <p>Up to 100 steps of undo/redo with Ctrl+Z / Ctrl+Shift+Z. The title bar marks unsaved work with a * and closing prompts you to save — no silent data loss.</p>
+        <p>Up to 100 steps of undo/redo with Ctrl+Z / Ctrl+Shift+Z. Every action confirms itself in the status bar, unsaved work is marked, and closing or opening another project asks before anything is lost.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">📦</div>
-        <h3>MP4 export via ffmpeg</h3>
-        <p>The whole timeline compiles to a single ffmpeg filter graph — trims, concats, xfades, drawtext, and audio mixing in one pass. Standard H.264/AAC output that plays everywhere.</p>
+        <h3>Export for any screen</h3>
+        <p>Landscape 720p or 1080p, vertical 1080×1920 for Reels, TikTok and Shorts, or square. Pick a quality, see the length and estimated size first, cancel any time. Standard H.264/AAC MP4 that plays everywhere.</p>
       </div>
 
     </div>
@@ -484,16 +484,16 @@
       <div>
         <div class="flow-steps">
           <div class="flow-step">
-            <h4>1 · Add Images → Choose Folder</h4>
+            <h4>1 · Slideshow… → choose a folder</h4>
             <p>Point it at a folder and every photo lands on the timeline in order, each shown for the duration you choose. Thumbnails decode in the background — even hundreds of full-resolution photos never freeze the app.</p>
           </div>
           <div class="flow-step">
             <h4>2 · Add music and a title</h4>
-            <p>Select your music file in the pool and click "Add Selected to Timeline". Double-click the Titles row to drop a caption over the opening seconds.</p>
+            <p>Drop your music file on the media bin and double-click it to lay it under the photos. Press T to drop a title over the opening seconds.</p>
           </div>
           <div class="flow-step">
             <h4>3 · Adjust timing, preview, export</h4>
-            <p>Select all photos with Ctrl+A and change the per-photo time in one step. Press ▶ Preview Full Video to hear how the music blends, then Export Video.</p>
+            <p>Select all photos with Ctrl+A and set the per-photo time in the inspector. Press Space to watch it with the music, then Export video.</p>
           </div>
         </div>
         <div class="flow-pills">
@@ -501,11 +501,11 @@
           <span class="flow-pill">10 photos × 2s = 20s video</span>
           <span class="flow-pill">bulk re-timing</span>
           <span class="flow-pill">background music</span>
-          <span class="flow-pill">flip-through preview</span>
+          <span class="flow-pill">live preview</span>
         </div>
       </div>
       <div class="slideshow-screenshot">
-        <img src="docs/timeline.jpg" alt="VideoBuilder timeline — photo sequence with music and title tracks" />
+        <img src="docs/timeline.jpg" alt="VideoBuilder timeline: photos and a video with crossfades, music with its waveform, and a title" />
       </div>
     </div>
   </div>
@@ -537,7 +537,7 @@
         <div class="step-num">3</div>
         <div>
           <h3>Build your first video</h3>
-          <p>The app opens straight into an empty project. Import media or add a folder of photos, arrange them on the timeline, and export.</p>
+          <p>The app opens straight into an empty project. Drop photos, videos and music on the media bin, double-click them onto the timeline, press Space to watch, and export. On Linux, <code style="color:#C4B5FD;font-family:'JetBrains Mono',monospace;">./install-desktop.sh</code> adds it to your app grid.</p>
         </div>
       </div>
     </div>

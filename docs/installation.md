@@ -125,11 +125,12 @@ For later launches, only the last three lines starting from `.venv\Scripts\activ
 
 Launch the app. You should see one window with:
 
-- a **media pool** (top-left, with a hint telling you how to import files),
-- a **preview pane** (top-right),
-- a **three-track timeline** (Video / Audio / Titles) at the bottom.
+- a **media bin** on the left (drop files there, or click it to choose files),
+- the **viewer** in the middle with play controls,
+- the **inspector** on the right (edits whatever you select),
+- a **three-track timeline** (Video / Music / Titles) at the bottom.
 
-Quick smoke test: click **Add Images… → Choose Folder…**, point it at any folder of photos, accept the dialog — the photos should appear on the Video track back-to-back. Click one of them on the timeline and press **▶** to flip through the slideshow.
+Quick smoke test: click **Slideshow…**, choose any folder of photos, accept the dialog — the photos appear on the Video track back-to-back. Press **Space** to watch them play in the viewer.
 
 ---
 
@@ -139,10 +140,11 @@ Quick smoke test: click **Add Images… → Choose Folder…**, point it at any 
 |---|---|
 | *"ffmpeg was not found on PATH"* dialog | ffmpeg isn't installed or isn't on `PATH`. Install it (see your platform above) and restart the app. Verify with `ffmpeg -version` in a terminal. |
 | `qt.qpa.plugin: could not load the Qt platform plugin "xcb"` (Linux) | Install `libxcb-cursor0` (Debian/Ubuntu) or `xcb-util-cursor` (Fedora/Arch). |
-| Play button is greyed out | Nothing is loaded in the preview yet — click a clip in the media pool or on the timeline first. A single static image also has nothing to "play"; select an image clip **on the timeline** to flip through the image sequence, or use **▶ Preview Full Video** to watch everything (clips + music + titles) blended together. |
-| **Preview Full Video** takes a while to start | It renders the whole timeline through ffmpeg before playing (so the preview matches the export exactly). A few seconds for a short slideshow is normal; longer projects take proportionally longer. |
+| Space doesn't play | The timeline is empty, or a text box has the keyboard (click the timeline first). If you clicked a file in the media bin, the viewer shows that file; press **Back to timeline**. |
+| Crossfades look like cuts while playing | The live viewer shows crossfades as cuts to stay fast. **Render preview** (Ctrl+R) renders the exact export, crossfades included. |
+| **Render preview** takes a while to start | It renders the whole timeline through ffmpeg before playing. A few seconds for a short slideshow is normal; longer projects take proportionally longer. You can cancel it. |
 | Importing a huge photo folder | Thumbnails decode on a background thread — the window stays responsive and shows progress on the button. If it ever freezes, that's a bug: please [open an issue](https://github.com/mnavas/videobuilder/issues). |
-| Exported file has black sections | There are gaps between clips on the Video track (gaps render as black). Click **Pack Clips Tight (No Gaps)** to close them, or drag clips together. |
+| Exported file has black sections | There are gaps between clips on the Video track (gaps render as black). Click **Pack tight** in the timeline bar to close them, or drag clips together. |
 
 ---
 

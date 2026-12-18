@@ -9,10 +9,9 @@ from __future__ import annotations
 import os
 from typing import Callable, Optional
 
-from PySide6.QtCore import QPointF, QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
-    QDoubleSpinBox,
     QGraphicsItem,
     QGraphicsLineItem,
     QGraphicsRectItem,
@@ -20,39 +19,43 @@ from PySide6.QtWidgets import (
     QGraphicsSimpleTextItem,
     QGraphicsView,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QMenu,
-    QMessageBox,
     QPushButton,
+    QSlider,
     QVBoxLayout,
     QWidget,
 )
 
 from ..core.media_probe import probe
 from ..core.models import Clip, ClipType, Project, Track, TrackKind
+from ..core.waveform import PEAKS_PER_SECOND, peaks
+from . import theme
 from .thumbnail_utils import load_scaled_qimage
 
 PIXELS_PER_SECOND_DEFAULT = 60.0
 PIXELS_PER_SECOND_RANGE = (10.0, 400.0)
-TRACK_HEIGHT = 64
-RULER_HEIGHT = 28
+TRACK_HEIGHT = 58
+RULER_HEIGHT = 26
+HEADER_WIDTH = 92
 EDGE_GRAB_PX = 8
 SNAP_PX = 8
 MIN_CLIP_SECONDS = 0.1
 DEFAULT_IMAGE_TEXT_SECONDS = 3.0
 
-TRACK_LABELS = {TrackKind.VIDEO: "Video", TrackKind.AUDIO: "Audio", TrackKind.TEXT: "Titles"}
+TRACK_LABELS = {TrackKind.VIDEO: "Video", TrackKind.AUDIO: "Music", TrackKind.TEXT: "Titles"}
+TRACK_ICONS = {TrackKind.VIDEO: "▣", TrackKind.AUDIO: "♪", TrackKind.TEXT: "T"}
 TRACK_ROW_COLORS = {
-    TrackKind.VIDEO: QColor("#1f3a52"),
-    TrackKind.AUDIO: QColor("#244a24"),
-    TrackKind.TEXT: QColor("#4a3a1f"),
+    TrackKind.VIDEO: QColor("#17171d"),
+    TrackKind.AUDIO: QColor("#15151b"),
+    TrackKind.TEXT: QColor("#17171d"),
 }
+TRACK_ACCENT = {TrackKind.VIDEO: theme.VIDEO_COLOR, TrackKind.AUDIO: theme.AUDIO_COLOR, TrackKind.TEXT: theme.TITLE_COLOR}
 CLIP_COLORS = {
-    ClipType.VIDEO: QColor("#3a6ea5"),
-    ClipType.IMAGE: QColor("#3a6ea5"),
-    ClipType.AUDIO: QColor("#4a8a4a"),
-    ClipType.TEXT: QColor("#a5763a"),
+    ClipType.VIDEO: theme.VIDEO_COLOR,
+    ClipType.IMAGE: theme.IMAGE_COLOR,
+    ClipType.AUDIO: theme.AUDIO_COLOR,
+    ClipType.TEXT: theme.TITLE_COLOR,
 }
 TICK_INTERVALS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600]
 
@@ -114,7 +117,8 @@ class ClipItem(QGraphicsRectItem):
                 event.accept()
                 return
         else:
-            self.scene().clearSelection()
+            if not self.isSelected():
+                self.scene().clearSelection()
             self.setSelected(True)
         self.timeline.clip_selected.emit(self.clip)
         self._drag_mode = self._edge_at(event.pos().x())
@@ -165,35 +169,94 @@ class ClipItem(QGraphicsRectItem):
     def paint(self, painter: QPainter, option, widget=None) -> None:
         rect = self.rect()
         color = CLIP_COLORS.get(self.clip.clip_type, QColor("#666"))
-        if self.isSelected():
-            painter.setBrush(QBrush(color.lighter(130)))
-            painter.setPen(QPen(QColor("#fff"), 2))
-        else:
-            painter.setBrush(QBrush(color))
-            painter.setPen(QPen(QColor("#111"), 1))
-        painter.drawRoundedRect(rect, 4, 4)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        path = QPainterPath(); path.addRoundedRect(rect, 6, 6)
+        painter.setClipPath(path)
+        painter.fillRect(rect, color.darker(260))
 
-        text_x = rect.x() + 4
         thumb = self.timeline.thumbnail_for(self.clip.source_path)
-        if thumb is not None and rect.width() > 30:
-            thumb_h = rect.height() - 6
-            thumb_w = thumb_h * thumb.width() / max(thumb.height(), 1)
-            painter.drawPixmap(int(rect.x() + 3), int(rect.y() + 3), int(thumb_w), int(thumb_h), thumb)
-            text_x = rect.x() + 3 + thumb_w + 6
+        if self.clip.clip_type in (ClipType.VIDEO, ClipType.IMAGE) and thumb is not None and rect.width() > 24:
+            th = rect.height() - 18
+            tw = max(8.0, th * thumb.width() / max(thumb.height(), 1))
+            x = rect.x()
+            while x < rect.right():          # filmstrip
+                painter.drawPixmap(QRectF(x, rect.y() + 18, tw, th), thumb, QRectF(thumb.rect()))
+                x += tw + 2
+                if self.clip.clip_type == ClipType.IMAGE:
+                    break
+        elif self.clip.clip_type == ClipType.AUDIO or (self.clip.clip_type == ClipType.VIDEO and thumb is None):
+            self._paint_wave(painter, rect, color)
 
-        painter.setPen(QPen(QColor("#fff")))
-        label = self.clip.text if self.clip.clip_type == ClipType.TEXT else os.path.basename(self.clip.source_path)
-        from PySide6.QtCore import QRectF
+        # name strip
+        strip = QRectF(rect.x(), rect.y(), rect.width(), 18)
+        painter.fillRect(strip, QColor(color.red(), color.green(), color.blue(), 230))
+        if self.clip.clip_type == ClipType.TEXT:
+            painter.fillRect(QRectF(rect.x(), rect.y() + 18, rect.width(), rect.height() - 18), color.darker(170))
+        painter.setPen(QColor("#ffffff"))
+        f = QFont(painter.font()); f.setPointSizeF(8.5); f.setBold(True); painter.setFont(f)
+        label = "Title" if self.clip.clip_type == ClipType.TEXT else os.path.basename(self.clip.source_path)
+        if self.clip.volume == 0 and self.clip.clip_type in (ClipType.VIDEO, ClipType.AUDIO):
+            label = "🔇 " + label
+        painter.drawText(strip.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                         painter.fontMetrics().elidedText(label, Qt.TextElideMode.ElideRight, int(strip.width() - 10)))
+        if self.clip.clip_type == ClipType.TEXT:
+            f.setBold(False); f.setPointSizeF(9); painter.setFont(f)
+            painter.drawText(QRectF(rect.x() + 6, rect.y() + 18, rect.width() - 10, rect.height() - 18),
+                             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                             painter.fontMetrics().elidedText((self.clip.text or "").replace("\n", " "),
+                                                               Qt.TextElideMode.ElideRight, int(rect.width() - 10)))
 
-        text_rect = QRectF(text_x, rect.y(), rect.right() - text_x - 2, rect.height())
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, label or "")
+        # crossfade with the previous clip: hatched ramp over the overlap
+        fade = self.timeline.crossfade_in(self.clip)
+        if fade > 0:
+            w = min(rect.width(), fade * self.timeline.pixels_per_second)
+            zone = QRectF(rect.x(), rect.y(), w, rect.height())
+            grad = QLinearGradient(zone.topLeft(), zone.topRight())
+            grad.setColorAt(0, QColor(0, 0, 0, 170)); grad.setColorAt(1, QColor(0, 0, 0, 0))
+            painter.fillRect(zone, grad)
+            painter.setPen(QPen(QColor(255, 255, 255, 200), 1.5))
+            painter.drawLine(zone.bottomLeft(), zone.topRight())
+            painter.drawLine(zone.topLeft(), zone.bottomRight())
+        painter.setClipping(False)
+
+        if self.isSelected():
+            painter.setPen(QPen(QColor(theme.ACCENT), 2))
+        else:
+            painter.setPen(QPen(QColor(255, 255, 255, 40), 1))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 6, 6)
+
+    def _paint_wave(self, painter: QPainter, rect: QRectF, color: QColor) -> None:
+        env = peaks(self.clip.source_path) if self.clip.source_path else None
+        if not env:
+            return
+        pps = self.timeline.pixels_per_second
+        top, h = rect.y() + 20, rect.height() - 22
+        mid = top + h / 2
+        painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 170), 1))
+        step = 2.0
+        x = 0.0
+        while x < rect.width():
+            t = self.clip.in_point + x / pps
+            i = int(t * PEAKS_PER_SECOND)
+            if i >= len(env):
+                break
+            amp = env[i] * h * 0.42 * min(1.0, max(0.15, self.clip.volume))
+            painter.drawLine(QPointF(rect.x() + x, mid - amp), QPointF(rect.x() + x, mid + amp))
+            x += step
 
     def contextMenuEvent(self, event):
+        if not self.isSelected():
+            self.scene().clearSelection()
+            self.setSelected(True)
         menu = QMenu()
-        delete_action = menu.addAction("Delete clip")
+        split = menu.addAction("Split at playhead\tS")
+        delete = menu.addAction("Delete\tDel")
         chosen = menu.exec(event.screenPos())
-        if chosen == delete_action:
-            self.timeline.delete_clip(self.clip)
+        if chosen == delete:
+            self.timeline.delete_selected()
+        elif chosen == split:
+            self.timeline.split_selected_at_playhead()
 
 
 class TimelineGraphicsView(QGraphicsView):
@@ -261,8 +324,8 @@ class TimelineGraphicsView(QGraphicsView):
         pos = event.position().toPoint()
         scene_pos = self.mapToScene(pos)
         item = self.itemAt(pos)
-        if isinstance(item, ClipItem) and item.clip.clip_type == ClipType.TEXT:
-            self.timeline.edit_title_clip(item.clip)
+        if isinstance(item, ClipItem):
+            self.timeline.edit_requested.emit(item.clip)
             return
         if not isinstance(item, ClipItem):
             track_index = self.timeline.track_index_at_y(scene_pos.y())
@@ -272,20 +335,34 @@ class TimelineGraphicsView(QGraphicsView):
         super().mouseDoubleClickEvent(event)
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key.Key_S:
-            self.timeline.split_selected_at_playhead()
-        elif event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-            self.timeline.delete_selected()
-        elif event.key() == Qt.Key.Key_A and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self.timeline.select_all_clips()
-        else:
-            super().keyPressEvent(event)
+        # S / T / Del / Ctrl+A are window shortcuts (see MainWindow); keep arrows for us.
+        super().keyPressEvent(event)
+
+    def wheelEvent(self, event):
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
+            self.timeline.set_zoom(self.timeline.pixels_per_second * factor)
+            event.accept()
+            return
+        super().wheelEvent(event)
+
+    def drawForeground(self, painter, rect):
+        if not any(t.clips for t in self.timeline.project.tracks):
+            painter.setPen(QColor(theme.MUTED))
+            f = QFont(painter.font()); f.setPointSizeF(10.5); painter.setFont(f)
+            vis = self.mapToScene(self.viewport().rect()).boundingRect()
+            area = QRectF(vis.left(), RULER_HEIGHT, vis.width(), TRACK_HEIGHT * len(self.timeline.project.tracks))
+            painter.drawText(area, Qt.AlignmentFlag.AlignCenter,
+                             "Drag photos, videos or music here  ·  double-click the Titles row to add a title")
 
 
 class TimelineWidget(QWidget):
     clip_selected = Signal(object)  # Clip | None
+    selection_changed = Signal(list)   # list[Clip]
+    edit_requested = Signal(object)    # Clip double-clicked
     playhead_changed = Signal(float)
     project_modified = Signal()
+    message = Signal(str)
 
     def __init__(self, project: Project, parent: QWidget | None = None):
         super().__init__(parent)
@@ -297,64 +374,67 @@ class TimelineWidget(QWidget):
 
         self.scene = QGraphicsScene()
         self.playhead_item = QGraphicsLineItem()
-        self.playhead_item.setPen(QPen(QColor("#e74c3c"), 2))
+        self.playhead_item.setPen(QPen(QColor(theme.ACCENT), 2))
         self.playhead_item.setZValue(10)
         self.scene.addItem(self.playhead_item)
+        from PySide6.QtWidgets import QGraphicsPolygonItem
+        self.playhead_handle = QGraphicsPolygonItem(QPolygonF([QPointF(-7, 0), QPointF(7, 0), QPointF(7, 10),
+                                                              QPointF(0, 17), QPointF(-7, 10)]))
+        self.playhead_handle.setBrush(QBrush(QColor(theme.ACCENT)))
+        self.playhead_handle.setPen(QPen(Qt.PenStyle.NoPen))
+        self.playhead_handle.setZValue(11)
+        self.scene.addItem(self.playhead_handle)
 
         self.view = TimelineGraphicsView(self)
-        self.view.setFixedHeight(RULER_HEIGHT + TRACK_HEIGHT * len(project.tracks) + 4)
+        self.view.setMinimumHeight(RULER_HEIGHT + TRACK_HEIGHT * len(project.tracks) + 14)
+        self.view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.snap_enabled = True
+        self.scene.selectionChanged.connect(self._emit_selection)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        toolbar = QHBoxLayout()
-        toolbar.addWidget(QLabel("Zoom:"))
-        zoom_out_btn = QPushButton("−")
-        zoom_out_btn.setFixedWidth(28)
-        zoom_out_btn.clicked.connect(lambda: self.set_zoom(self.pixels_per_second * 0.8))
-        toolbar.addWidget(zoom_out_btn)
-        zoom_in_btn = QPushButton("+")
-        zoom_in_btn.setFixedWidth(28)
-        zoom_in_btn.clicked.connect(lambda: self.set_zoom(self.pixels_per_second * 1.25))
-        toolbar.addWidget(zoom_in_btn)
-        toolbar.addSpacing(16)
-        split_btn = QPushButton("Split at playhead (S)")
-        split_btn.clicked.connect(self.split_selected_at_playhead)
-        toolbar.addWidget(split_btn)
-        toolbar.addWidget(QLabel("Double-click the Titles row to add a title clip."))
-        toolbar.addStretch()
+        bar = QWidget(); bar.setObjectName("timelineBar")
+        bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        bar.setStyleSheet(f"QWidget#timelineBar {{ background: {theme.PANEL}; border-top: 1px solid {theme.LINE}; }}")
+        toolbar = QHBoxLayout(bar)
+        toolbar.setContentsMargins(10, 5, 12, 5)
+        toolbar.setSpacing(4)
+
+        def tool(text: str, tip: str, slot) -> QPushButton:
+            b = QPushButton(text); b.setObjectName("tool"); b.setToolTip(tip); b.clicked.connect(slot)
+            toolbar.addWidget(b)
+            return b
+
+        self.split_btn = tool("✂  Split", "Split the selected clip at the playhead (S)", self.split_selected_at_playhead)
+        self.delete_btn = tool("🗑  Delete", "Delete the selected clips (Del)", self.delete_selected)
+        tool("T  Title", "Add a title at the playhead (T)", self.add_title_at_playhead)
+        tool("⇤⇥  Pack tight", "Put every video clip back to back: no gaps, no crossfades", lambda: self.remove_gaps(TrackKind.VIDEO))
+        self.snap_btn = tool("🧲  Snap", "Snap clips to each other and the playhead", self._toggle_snap)
+        self.snap_btn.setCheckable(True); self.snap_btn.setChecked(True)
+        toolbar.addStretch(1)
+        self._time_label = QLabel()
+        self._time_label.setObjectName("timecode")
+        toolbar.addWidget(self._time_label)
+        toolbar.addSpacing(10)
         self._total_duration_label = QLabel()
-        self._total_duration_label.setStyleSheet("font-weight: bold;")
+        self._total_duration_label.setObjectName("muted")
         toolbar.addWidget(self._total_duration_label)
-        layout.addLayout(toolbar)
-
-        bulk_toolbar = QHBoxLayout()
-        bulk_toolbar.addWidget(QLabel("Ctrl/Shift-click clips (or Ctrl+A) to select several, then:"))
-        self._bulk_duration_spin = QDoubleSpinBox()
-        self._bulk_duration_spin.setRange(0.1, 600.0)
-        self._bulk_duration_spin.setSingleStep(0.5)
-        self._bulk_duration_spin.setValue(2.0)
-        bulk_toolbar.addWidget(self._bulk_duration_spin)
-        set_duration_btn = QPushButton("Set Duration for Selected")
-        set_duration_btn.setToolTip(
-            "Applies to every selected clip. Video/audio clips are clamped to their own source length."
-        )
-        set_duration_btn.clicked.connect(lambda: self.set_duration_for_selected(self._bulk_duration_spin.value()))
-        bulk_toolbar.addWidget(set_duration_btn)
-        bulk_toolbar.addSpacing(16)
-        remove_gaps_btn = QPushButton("Pack Clips Tight (No Gaps)")
-        remove_gaps_btn.setToolTip(
-            "Repacks every clip on the Video track back-to-back, in order -- closes gaps left by "
-            "shortening clips and resolves overlaps left by lengthening them, so playback is smooth "
-            "with no black gaps or accidental crossfades."
-        )
-        remove_gaps_btn.clicked.connect(lambda: self.remove_gaps(TrackKind.VIDEO))
-        bulk_toolbar.addWidget(remove_gaps_btn)
-        bulk_toolbar.addStretch()
-        layout.addLayout(bulk_toolbar)
+        toolbar.addSpacing(14)
+        tool("−", "Zoom out (Ctrl+scroll)", lambda: self.set_zoom(self.pixels_per_second / 1.25))
+        self.zoom_slider = QSlider(Qt.Orientation.Horizontal)
+        self.zoom_slider.setRange(0, 100); self.zoom_slider.setFixedWidth(110)
+        self.zoom_slider.setToolTip("Zoom the timeline")
+        self.zoom_slider.valueChanged.connect(self._zoom_from_slider)
+        toolbar.addWidget(self.zoom_slider)
+        tool("+", "Zoom in (Ctrl+scroll)", lambda: self.set_zoom(self.pixels_per_second * 1.25))
+        tool("Fit", "Show the whole video", self.zoom_to_fit)
+        layout.addWidget(bar)
 
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
         body.addWidget(self._build_track_labels())
         body.addWidget(self.view, stretch=1)
         layout.addLayout(body)
@@ -372,27 +452,106 @@ class TimelineWidget(QWidget):
         self.project_modified.connect(self._push_undo_snapshot)
 
         self.rebuild()
+        self._sync_zoom_slider()
+        self._emit_selection()
 
     # --- Track label column -----------------------------------------------------
 
     def _build_track_labels(self) -> QWidget:
         col = QWidget()
-        col.setFixedWidth(72)
+        col.setFixedWidth(HEADER_WIDTH)
+        col.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        col.setStyleSheet(f"background: {theme.PANEL}; border-right: 1px solid {theme.LINE};")
         v = QVBoxLayout(col)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
         spacer = QLabel("")
         spacer.setFixedHeight(RULER_HEIGHT)
+        spacer.setStyleSheet(f"border-bottom: 1px solid {theme.LINE}; border-right: none;")
         v.addWidget(spacer)
         for track in self.project.tracks:
-            lbl = QLabel(TRACK_LABELS.get(track.kind, track.kind.value))
+            accent = TRACK_ACCENT[track.kind].name()
+            lbl = QLabel(f"<span style='color:{accent}; font-size:11pt'>{TRACK_ICONS[track.kind]}</span>"
+                         f"&nbsp;&nbsp;{TRACK_LABELS.get(track.kind, track.kind.value)}")
             lbl.setFixedHeight(TRACK_HEIGHT)
-            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            color = TRACK_ROW_COLORS.get(track.kind, QColor("#333")).name()
-            lbl.setStyleSheet(f"background: {color}; color: white;")
+            lbl.setContentsMargins(12, 0, 0, 0)
+            lbl.setStyleSheet(f"border: none; border-left: 3px solid {accent}; font-weight: 600;")
             v.addWidget(lbl)
         v.addStretch()
         return col
+
+    # --- selection / small helpers ----------------------------------------------
+
+    def _emit_selection(self) -> None:
+        try:
+            clips = self.selected_clips()
+        except RuntimeError:
+            return
+        self.selection_changed.emit(clips)
+        has = bool(clips)
+        self.split_btn.setEnabled(has)
+        self.delete_btn.setEnabled(has)
+
+    def _toggle_snap(self) -> None:
+        self.snap_enabled = self.snap_btn.isChecked()
+        self.message.emit("Snapping on" if self.snap_enabled else "Snapping off")
+
+    def _zoom_from_slider(self, v: int) -> None:
+        lo, hi = PIXELS_PER_SECOND_RANGE
+        pps = lo * (hi / lo) ** (v / 100)
+        if abs(pps - self.pixels_per_second) > 0.5:
+            self.pixels_per_second = pps
+            self.rebuild()
+
+    def _sync_zoom_slider(self) -> None:
+        import math
+        lo, hi = PIXELS_PER_SECOND_RANGE
+        v = round(100 * math.log(self.pixels_per_second / lo) / math.log(hi / lo))
+        self.zoom_slider.blockSignals(True); self.zoom_slider.setValue(v); self.zoom_slider.blockSignals(False)
+
+    def zoom_to_fit(self) -> None:
+        total = max(self.project.total_duration(), 5.0)
+        width = max(200, self.view.viewport().width() - 30)
+        self.set_zoom(width / total)
+
+    def crossfade_in(self, clip: Clip) -> float:
+        """Seconds this clip overlaps the clip before it on the video track."""
+        if clip.clip_type not in (ClipType.VIDEO, ClipType.IMAGE):
+            return 0.0
+        track = self._track_of(clip)
+        if track is None:
+            return 0.0
+        before = [c for c in track.clips if c is not clip and c.start_time < clip.start_time]
+        if not before:
+            return 0.0
+        prev = max(before, key=lambda c: c.start_time)
+        return max(0.0, prev.end_time - clip.start_time)
+
+    def add_title_at_playhead(self) -> None:
+        idx = self._track_index_for_kind(TrackKind.TEXT)
+        if idx is None:
+            return
+        self._add_title(self.playhead_time, idx)
+
+    def _add_title(self, start: float, track_index: int) -> None:
+        clip = Clip(source_path="", clip_type=ClipType.TEXT, start_time=max(0.0, start), in_point=0.0,
+                    out_point=DEFAULT_IMAGE_TEXT_SECONDS, text="Your title")
+        self.project.tracks[track_index].clips.append(clip)
+        self.rebuild()
+        self.select_clips([clip])
+        self.project_modified.emit()
+        self.edit_requested.emit(clip)
+        self.message.emit("Added a title · type its text in the inspector")
+
+    def select_clips(self, clips: list[Clip]) -> None:
+        ids = {id(c) for c in clips}
+        self.scene.blockSignals(True)
+        self.scene.clearSelection()
+        for item in self.scene.items():
+            if isinstance(item, ClipItem) and id(item.clip) in ids:
+                item.setSelected(True)
+        self.scene.blockSignals(False)
+        self._emit_selection()
 
     # --- Model lookups -----------------------------------------------------
 
@@ -423,6 +582,8 @@ class TimelineWidget(QWidget):
         return idx if 0 <= idx < len(self.project.tracks) else None
 
     def get_source_duration(self, path: str) -> Optional[float]:
+        if not path:
+            return None
         if path not in self._duration_cache:
             try:
                 self._duration_cache[path] = probe(path).duration
@@ -439,6 +600,8 @@ class TimelineWidget(QWidget):
         return self._thumbnails.get(path)
 
     def snap_time(self, value: float, clip: Clip) -> float:
+        if not self.snap_enabled:
+            return value
         track = self._track_of(clip)
         candidates = [0.0, self.playhead_time]
         if track:
@@ -550,30 +713,7 @@ class TimelineWidget(QWidget):
             self._thumbnails[path] = pixmap
 
     def add_title_clip_at(self, scene_x: float, track_index: int) -> None:
-        text, ok = QInputDialog.getText(self.view, "Add Title", "Title text:")
-        if not ok or not text.strip():
-            return
-        duration, ok2 = QInputDialog.getDouble(self.view, "Title Duration", "Seconds:", DEFAULT_IMAGE_TEXT_SECONDS, 0.5, 60.0, 1)
-        if not ok2:
-            return
-        start_time = max(0.0, scene_x / self.pixels_per_second)
-        clip = Clip(source_path="", clip_type=ClipType.TEXT, start_time=start_time, in_point=0.0, out_point=duration, text=text.strip())
-        self.project.tracks[track_index].clips.append(clip)
-        clip.start_time = self.snap_time(clip.start_time, clip)
-        self.rebuild()
-        self.project_modified.emit()
-
-    def edit_title_clip(self, clip: Clip) -> None:
-        text, ok = QInputDialog.getText(self.view, "Edit Title", "Title text:", text=clip.text or "")
-        if not ok or not text.strip():
-            return
-        duration, ok2 = QInputDialog.getDouble(self.view, "Title Duration", "Seconds:", clip.duration, 0.5, 60.0, 1)
-        if not ok2:
-            return
-        clip.text = text.strip()
-        clip.out_point = clip.in_point + duration
-        self.rebuild()
-        self.project_modified.emit()
+        self._add_title(scene_x / self.pixels_per_second, track_index)
 
     def delete_clip(self, clip: Clip) -> None:
         self._remove_clip_from_model(clip)
@@ -581,15 +721,19 @@ class TimelineWidget(QWidget):
         self.project_modified.emit()
 
     def delete_selected(self) -> None:
-        for item in [it for it in self.scene.selectedItems() if isinstance(it, ClipItem)]:
+        items = [it for it in self.scene.selectedItems() if isinstance(it, ClipItem)]
+        if not items:
+            return
+        for item in items:
             self._remove_clip_from_model(item.clip)
         self.rebuild()
         self.project_modified.emit()
+        self._emit_selection()
+        n = len(items)
+        self.message.emit(f"Deleted {n} clip{'s' if n != 1 else ''} · Ctrl+Z to undo")
 
     def select_all_clips(self) -> None:
-        for item in self.scene.items():
-            if isinstance(item, ClipItem):
-                item.setSelected(True)
+        self.select_clips([c for t in self.project.tracks for c in t.clips])
 
     # --- Undo / redo -----------------------------------------------------
 
@@ -646,10 +790,7 @@ class TimelineWidget(QWidget):
         remove_gaps() afterwards to close any resulting empty space."""
         clips = self.selected_clips()
         if not clips:
-            QMessageBox.information(
-                self, "No clips selected",
-                "Click clips on the timeline first (Ctrl/Shift-click or Ctrl+A to select several), then set the duration.",
-            )
+            self.message.emit("Select clips first (Ctrl/Shift-click, or Ctrl+A)")
             return
         for clip in clips:
             limit = self.source_duration_limit(clip)
@@ -681,14 +822,17 @@ class TimelineWidget(QWidget):
             cursor += clip.duration
         self.rebuild()
         self.project_modified.emit()
+        self.message.emit("Packed the video clips back to back · Ctrl+Z to undo")
 
     def split_selected_at_playhead(self) -> None:
         selected = [it for it in self.scene.selectedItems() if isinstance(it, ClipItem)]
         if not selected:
+            self.message.emit("Select a clip to split, then press S")
             return
         clip = selected[0].clip
         t = self.playhead_time
         if not (clip.start_time + MIN_CLIP_SECONDS < t < clip.end_time - MIN_CLIP_SECONDS):
+            self.message.emit("Move the playhead inside the selected clip to split it")
             return
         track = self._track_of(clip)
         if track is None:
@@ -702,12 +846,16 @@ class TimelineWidget(QWidget):
             in_point=split_point,
             out_point=clip.out_point,
             text=clip.text,
+            volume=clip.volume,
+            title_size=clip.title_size,
+            title_position=clip.title_position,
         )
         clip.out_point = split_point
         idx = next(i for i, c in enumerate(track.clips) if c is clip)
         track.clips.insert(idx + 1, second)
         self.rebuild()
         self.project_modified.emit()
+        self.message.emit("Split the clip · Ctrl+Z to undo")
 
     # --- Zoom / scrub -----------------------------------------------------
 
@@ -715,16 +863,28 @@ class TimelineWidget(QWidget):
         low, high = PIXELS_PER_SECOND_RANGE
         self.pixels_per_second = max(low, min(high, new_pps))
         self.rebuild()
+        self._sync_zoom_slider()
 
     def scrub_to_x(self, scene_x: float) -> None:
-        self.playhead_time = max(0.0, scene_x / self.pixels_per_second)
-        self._update_playhead_item()
+        self.set_playhead(scene_x / self.pixels_per_second)
         self.playhead_changed.emit(self.playhead_time)
+
+    def set_playhead(self, t: float, follow: bool = False) -> None:
+        """Move the playhead without emitting playhead_changed (used by playback)."""
+        self.playhead_time = max(0.0, t)
+        self._update_playhead_item()
+        self._time_label.setText(theme.fmt_time(self.playhead_time, True))
+        if follow:
+            x = self.playhead_time * self.pixels_per_second
+            vis = self.view.mapToScene(self.view.viewport().rect()).boundingRect()
+            if x > vis.right() - 40 or x < vis.left():
+                self.view.centerOn(x + vis.width() / 2 - 60, vis.center().y())
 
     def _update_playhead_item(self) -> None:
         x = self.playhead_time * self.pixels_per_second
         height = RULER_HEIGHT + TRACK_HEIGHT * len(self.project.tracks)
         self.playhead_item.setLine(x, 0, x, height)
+        self.playhead_handle.setPos(x, 0)
 
     # --- Rebuild / draw -----------------------------------------------------
 
@@ -736,7 +896,7 @@ class TimelineWidget(QWidget):
             id(it.clip) for it in self.scene.selectedItems() if isinstance(it, ClipItem)
         }
         for item in list(self.scene.items()):
-            if item is not self.playhead_item:
+            if item is not self.playhead_item and item is not self.playhead_handle:
                 self.scene.removeItem(item)
 
         total_seconds = max(self.project.total_duration(), 30.0) + 10.0
@@ -745,9 +905,8 @@ class TimelineWidget(QWidget):
 
         for track_index, track in enumerate(self.project.tracks):
             bg = QGraphicsRectItem(0, RULER_HEIGHT + track_index * TRACK_HEIGHT, total_width, TRACK_HEIGHT)
-            shade = TRACK_ROW_COLORS.get(track.kind, QColor("#333")).darker(160 if track_index % 2 else 140)
-            bg.setBrush(QBrush(shade))
-            bg.setPen(QPen(Qt.PenStyle.NoPen))
+            bg.setBrush(QBrush(TRACK_ROW_COLORS.get(track.kind, QColor("#17171d"))))
+            bg.setPen(QPen(QColor(theme.LINE), 1))
             bg.setZValue(-2)
             self.scene.addItem(bg)
 
@@ -756,16 +915,25 @@ class TimelineWidget(QWidget):
             if candidate * self.pixels_per_second >= 50:
                 interval = candidate
                 break
+        ruler = QGraphicsRectItem(0, 0, total_width, RULER_HEIGHT)
+        ruler.setBrush(QBrush(QColor(theme.PANEL)))
+        ruler.setPen(QPen(QColor(theme.LINE), 1))
+        ruler.setZValue(-1.5)
+        self.scene.addItem(ruler)
         t = 0
         while t <= total_seconds:
             x = t * self.pixels_per_second
-            tick = QGraphicsLineItem(x, 0, x, height)
-            tick.setPen(QPen(QColor("#444"), 1))
+            tick = QGraphicsLineItem(x, RULER_HEIGHT - 8, x, RULER_HEIGHT)
+            tick.setPen(QPen(QColor("#5a5a68"), 1))
             tick.setZValue(-1)
             self.scene.addItem(tick)
+            grid = QGraphicsLineItem(x, RULER_HEIGHT, x, height)
+            grid.setPen(QPen(QColor(255, 255, 255, 12), 1))
+            grid.setZValue(-1)
+            self.scene.addItem(grid)
             label = QGraphicsSimpleTextItem(_format_seconds(t))
-            label.setBrush(QBrush(QColor("#ccc")))
-            label.setPos(x + 2, 2)
+            label.setBrush(QBrush(QColor(theme.MUTED)))
+            label.setPos(x + 4, 4)
             label.setZValue(0)
             self.scene.addItem(label)
             t += interval
@@ -780,6 +948,9 @@ class TimelineWidget(QWidget):
         self.scene.setSceneRect(0, 0, total_width, height)
         self._update_playhead_item()
         self._update_total_duration_label()
+
+    def export_duration(self) -> float:
+        return self._estimated_export_duration()
 
     def _estimated_export_duration(self) -> float:
         """Mirrors _TimelineGraphBuilder's duration logic: governed by the
@@ -799,7 +970,8 @@ class TimelineWidget(QWidget):
 
     def _update_total_duration_label(self) -> None:
         duration = self._estimated_export_duration()
-        self._total_duration_label.setText(f"Total: {_format_seconds(duration)}")
+        self._total_duration_label.setText(f"/ {theme.fmt_time(duration, True)}")
+        self._time_label.setText(theme.fmt_time(self.playhead_time, True))
         self._total_duration_label.setToolTip(
             "This is what Export will produce. Audio extending past the video track is trimmed to match."
         )

@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QDialog, QLabel, QMessageBox, QProgressBar, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QVBoxLayout
 
 from .export_worker import ExportWorker
 
@@ -19,7 +19,7 @@ class ExportProgressDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setModal(True)
-        self.setMinimumWidth(360)
+        self.setMinimumWidth(420)
 
         self._worker = worker
         self._succeeded = False
@@ -27,7 +27,10 @@ class ExportProgressDialog(QDialog):
         self._start_time = time.monotonic()
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(10)
         self._label = QLabel("Starting…")
+        self._label.setStyleSheet("font-size: 12pt; font-weight: 600;")
         layout.addWidget(self._label)
 
         # ffmpeg has to open every input and parse the whole filter graph
@@ -41,9 +44,15 @@ class ExportProgressDialog(QDialog):
         self._bar.setRange(0, 0)
         layout.addWidget(self._bar)
 
+        row = QHBoxLayout()
         self._elapsed_label = QLabel("Elapsed: 0:00")
-        self._elapsed_label.setStyleSheet("color: #888;")
-        layout.addWidget(self._elapsed_label)
+        self._elapsed_label.setStyleSheet("color: #8b8b99;")
+        row.addWidget(self._elapsed_label, 1)
+        self._cancel_btn = QPushButton("Cancel")
+        self._cancel_btn.clicked.connect(self._cancel)
+        row.addWidget(self._cancel_btn)
+        layout.addLayout(row)
+        self.cancelled = False
 
         self._elapsed_timer = QTimer(self)
         self._elapsed_timer.setInterval(1000)
@@ -53,6 +62,23 @@ class ExportProgressDialog(QDialog):
         worker.progress.connect(self._on_progress)
         worker.finished_ok.connect(self._on_finished)
         worker.failed.connect(self._on_failed)
+        worker.cancelled.connect(self._on_cancelled)
+
+    def _cancel(self) -> None:
+        self._cancel_btn.setEnabled(False)
+        self._cancel_btn.setText("Cancelling…")
+        self._worker.stop()
+
+    def reject(self) -> None:  # Esc / window close = cancel, not "leave it running"
+        if self._worker.isRunning():
+            self._cancel()
+            return
+        super().reject()
+
+    def _on_cancelled(self) -> None:
+        self._elapsed_timer.stop()
+        self.cancelled = True
+        super().reject()
 
     def _tick_elapsed(self) -> None:
         elapsed = time.monotonic() - self._start_time
@@ -73,11 +99,12 @@ class ExportProgressDialog(QDialog):
 
     def _on_failed(self, message: str) -> None:
         self._elapsed_timer.stop()
-        self.reject()
+        super().reject()
         QMessageBox.critical(self.parent(), "Export failed", message)
 
     def run(self) -> bool:
         """Starts the worker and blocks (via exec) until it finishes or fails."""
         self._worker.start()
         self.exec()
+        self._worker.wait()
         return self._succeeded

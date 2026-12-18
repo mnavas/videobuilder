@@ -12,7 +12,7 @@ import subprocess
 from typing import Callable, Optional
 
 from .media_probe import FfmpegNotFoundError, probe
-from .models import Clip, ClipType, Project, TrackKind
+from .models import TITLE_SIZES, Clip, ClipType, Project, TrackKind
 
 ProgressCallback = Optional[Callable[[float], None]]
 
@@ -26,6 +26,23 @@ MIN_TRANSITION_SECONDS = 0.05
 # worth it -- this is not a compression-ratio tool, it's an editor.
 X264_PRESET = "veryfast"
 
+# Export quality → x264 CRF (lower = better quality, bigger file).
+QUALITY_CRF = {"small": 28, "standard": 23, "high": 18}
+# Rough average video bitrate (Mbit/s) at 1080p per quality, for the size
+# estimate in the export dialog. Real size depends on how much moves.
+_EST_MBPS_1080 = {"small": 2.5, "standard": 5.0, "high": 10.0}
+
+
+class ExportCancelled(Exception):
+    pass
+
+
+def estimate_size_mb(project: Project, duration: float, quality: str = "standard") -> float:
+    pixels = project.width * project.height
+    video = _EST_MBPS_1080.get(quality, 5.0) * pixels / (1920 * 1080)
+    audio = 0.128
+    return (video + audio) * duration / 8
+
 
 def require_ffmpeg() -> None:
     if shutil.which("ffmpeg") is None:
@@ -35,8 +52,10 @@ def require_ffmpeg() -> None:
         )
 
 
-def _run_with_progress(cmd: list[str], total_duration: float, on_progress: ProgressCallback) -> None:
-    """Run an ffmpeg command, parsing stderr 'time=' to report 0..1 progress."""
+def _run_with_progress(cmd: list[str], total_duration: float, on_progress: ProgressCallback,
+                       should_stop: Optional[Callable[[], bool]] = None) -> None:
+    """Run an ffmpeg command, parsing stderr 'time=' to report 0..1 progress.
+    should_stop() returning True kills ffmpeg and raises ExportCancelled."""
     process = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -48,6 +67,10 @@ def _run_with_progress(cmd: list[str], total_duration: float, on_progress: Progr
     stderr_lines: list[str] = []
     assert process.stdout is not None
     for line in process.stdout:
+        if should_stop and should_stop():
+            process.kill()
+            process.wait()
+            raise ExportCancelled()
         stderr_lines.append(line)
         if on_progress and total_duration > 0:
             match = time_re.search(line)
@@ -61,14 +84,6 @@ def _run_with_progress(cmd: list[str], total_duration: float, on_progress: Progr
         raise RuntimeError(f"ffmpeg failed (exit {process.returncode}):\n{tail}")
     if on_progress:
         on_progress(1.0)
-
-
-def _escape_drawtext(text: str) -> str:
-    text = text.replace("\\", "\\\\")
-    text = text.replace(":", "\\:")
-    text = text.replace("'", "\\'")
-    text = text.replace("%", "\\%")
-    return text
 
 
 class _TimelineGraphBuilder:
@@ -88,6 +103,23 @@ class _TimelineGraphBuilder:
         self._label_counter = 0
         self._clip_input_index: dict[int, int] = {}
         self._has_audio_cache: dict[str, bool] = {}
+        self.tmpdir: Optional[str] = None
+
+    def _title_file(self, text: str) -> str:
+        import os
+        import tempfile
+        if self.tmpdir is None:
+            self.tmpdir = tempfile.mkdtemp(prefix="videobuilder_titles_")
+        path = os.path.join(self.tmpdir, f"title{len(os.listdir(self.tmpdir))}.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text.replace("\r", ""))
+        return path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+
+    def cleanup(self) -> None:
+        if self.tmpdir:
+            import shutil as _sh
+            _sh.rmtree(self.tmpdir, ignore_errors=True)
+            self.tmpdir = None
 
     def _new_label(self, prefix: str) -> str:
         self._label_counter += 1
@@ -145,7 +177,7 @@ class _TimelineGraphBuilder:
     def _black_filler(self, duration: float) -> str:
         label = self._new_label("blk")
         w, h, fps = self.project.width, self.project.height, self.project.fps
-        self.filters.append(f"color=c=black:s={w}x{h}:d={duration:.6f}:r={fps}[{label}]")
+        self.filters.append(f"color=c=black:s={w}x{h}:d={duration:.6f}:r={fps},settb=AVTB[{label}]")
         return label
 
     def _silence_filler(self, duration: float) -> str:
@@ -159,7 +191,10 @@ class _TimelineGraphBuilder:
         idx = self._clip_input_index[id(clip)]
         w, h, fps = self.project.width, self.project.height, self.project.fps
         label = self._new_label("v")
-        scale_pad = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps}"
+        # settb=AVTB: concat outputs use the 1/1000000 time base; xfade (ffmpeg 8)
+        # refuses inputs whose time bases differ, so every segment uses that one.
+        scale_pad = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
+                     f"setsar=1,fps={fps},settb=AVTB")
         if clip.clip_type == ClipType.IMAGE:
             self.filters.append(f"[{idx}:v]{scale_pad}[{label}]")
         else:
@@ -179,7 +214,8 @@ class _TimelineGraphBuilder:
             idx = self._clip_input_index[id(clip)]
             self.filters.append(
                 f"[{idx}:a]atrim=start={clip.in_point:.6f}:end={clip.out_point:.6f},"
-                f"asetpts=PTS-STARTPTS,aformat=sample_rates=44100:channel_layouts=stereo[{label}]"
+                f"asetpts=PTS-STARTPTS,aformat=sample_rates=44100:channel_layouts=stereo"
+                f"{_volume_filter(clip)}[{label}]"
             )
         return label
 
@@ -266,10 +302,15 @@ class _TimelineGraphBuilder:
             if re <= rs:
                 continue
             new_label = self._new_label("vt")
-            escaped = _escape_drawtext(clip.text or "")
+            # The text goes through a file with expansion off: inline text needs
+            # several layers of escaping and silently drops titles with ':' or '%'.
+            text_path = self._title_file(clip.text or "")
+            size = max(12, round(h * TITLE_SIZES.get(clip.title_size, TITLE_SIZES["medium"])))
+            margin = round(h * 0.055)
+            y = {"top": f"{margin}", "middle": "(h-text_h)/2"}.get(clip.title_position, f"h-text_h-{margin}")
             self.filters.append(
-                f"[{label}]drawtext=text='{escaped}':fontcolor=white:fontsize=36:"
-                f"x=(w-text_w)/2:y=h-text_h-40:box=1:boxcolor=black@0.5:boxborderw=8:"
+                f"[{label}]drawtext=textfile='{text_path}':expansion=none:fontcolor=white:fontsize={size}:"
+                f"x=(w-text_w)/2:y={y}:box=1:boxcolor=black@0.5:boxborderw={max(6, size // 4)}:"
                 f"enable='between(t\\,{rs:.6f}\\,{re:.6f})'[{new_label}]"
             )
             label = new_label
@@ -282,7 +323,8 @@ class _TimelineGraphBuilder:
             trimmed = self._new_label("m")
             self.filters.append(
                 f"[{idx}:a]atrim=start={clip.in_point:.6f}:end={clip.out_point:.6f},"
-                f"asetpts=PTS-STARTPTS,aformat=sample_rates=44100:channel_layouts=stereo[{trimmed}]"
+                f"asetpts=PTS-STARTPTS,aformat=sample_rates=44100:channel_layouts=stereo"
+                f"{_volume_filter(clip)}[{trimmed}]"
             )
             rs = self._rendered_time(clip.start_time, video_clips, overlaps)
             delay_ms = max(0, int(round(rs * 1000)))
@@ -302,7 +344,13 @@ class _TimelineGraphBuilder:
         return final_label
 
 
-def export_timeline(project: Project, output_path: str, on_progress: ProgressCallback = None) -> None:
+def _volume_filter(clip: Clip) -> str:
+    v = getattr(clip, "volume", 1.0)
+    return "" if abs(v - 1.0) < 1e-3 else f",volume={max(0.0, v):.3f}"
+
+
+def export_timeline(project: Project, output_path: str, on_progress: ProgressCallback = None,
+                    quality: str = "standard", should_stop: Optional[Callable[[], bool]] = None) -> None:
     """Export a full multi-track Project (Video Maker) to a video file."""
     require_ffmpeg()
     builder = _TimelineGraphBuilder(project)
@@ -311,7 +359,18 @@ def export_timeline(project: Project, output_path: str, on_progress: ProgressCal
     cmd = ["ffmpeg", "-y", *input_args, "-filter_complex", filter_complex]
     cmd += ["-map", f"[{video_label}]", "-map", f"[{audio_label}]"]
     cmd += ["-t", f"{total_duration:.6f}"]
-    cmd += ["-r", str(project.fps), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", X264_PRESET, "-c:a", "aac"]
+    cmd += ["-r", str(project.fps), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", X264_PRESET,
+            "-crf", str(QUALITY_CRF.get(quality, 23)), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"]
     cmd += ["-progress", "pipe:1", "-loglevel", "error", output_path]
 
-    _run_with_progress(cmd, total_duration, on_progress)
+    try:
+        _run_with_progress(cmd, total_duration, on_progress, should_stop)
+    except ExportCancelled:
+        import os
+        try:
+            os.remove(output_path)
+        except OSError:
+            pass
+        raise
+    finally:
+        builder.cleanup()
