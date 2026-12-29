@@ -1,6 +1,8 @@
 # Installation Guide
 
-## Prerequisites
+## Prerequisites (Linux, or by hand)
+
+On Windows and macOS you can skip this: go to [Windows](#windows-10-or-11) or [macOS](#macos-13-or-newer).
 
 - **Python 3.10 or newer** — [python.org/downloads](https://www.python.org/downloads/)
 - **pip** (bundled with Python 3.10+)
@@ -69,55 +71,35 @@ Replace `/path/to/videobuilder` with the actual clone location, then run `update
 
 ---
 
-## macOS
+## Windows 10 or 11
 
-### 1 — System dependencies
+1. [Download the ZIP](https://github.com/mnavas/videobuilder/archive/refs/heads/main.zip), right-click it, choose **Extract All**, and put the folder where it can stay.
+2. Double-click **install.bat**. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+3. Open **VideoBuilder** from the Start menu.
 
-Install [Homebrew](https://brew.sh) if you don't have it, then:
-
-```bash
-brew install ffmpeg python git
-```
-
-### 2 — Clone and run
-
-```bash
-git clone https://github.com/mnavas/videobuilder.git
-cd videobuilder
-./run.sh
-```
 
 ---
 
-## Windows
+## macOS 13 or newer
 
-### 1 — System dependencies
+In Terminal:
 
-1. Install **Python 3.10+** from [python.org](https://www.python.org/downloads/) — check **"Add python.exe to PATH"** during setup.
-2. Install **ffmpeg**: the easiest way is `winget install ffmpeg` in a terminal, or download a build from [gyan.dev/ffmpeg](https://www.gyan.dev/ffmpeg/builds/) and add its `bin` folder to your `PATH`.
-3. Install **git** from [git-scm.com](https://git-scm.com/downloads) (or use GitHub Desktop).
-
-Verify in a new terminal:
-
-```powershell
-python --version
-ffmpeg -version
+```bash
+curl -fsSL https://github.com/mnavas/videobuilder/archive/main.tar.gz | tar xz && bash videobuilder-main/install.command
 ```
 
-### 2 — Clone and run
+Then press ⌘ Space, type **VideoBuilder** and press Return.
 
-`run.sh` is a bash script, so on Windows use the manual steps:
 
-```powershell
-git clone https://github.com/mnavas/videobuilder.git
-cd videobuilder
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-python -m videobuilder.main
-```
+---
 
-For later launches, only the last three lines starting from `.venv\Scripts\activate` are needed (or just the last two).
+## Good to know (Windows and macOS)
+
+On Windows and Mac the installer brings its own Python and ffmpeg and keeps everything inside
+this folder (`.tools` and `.venv`). To update, do the same steps again. To take the icon away,
+run `install.bat --remove` or `bash install.command --remove`; then delete the folder.
+
+To see what went wrong if the app doesn't open, look at `.tools/last-start.log`.
 
 ---
 
@@ -156,4 +138,4 @@ git pull origin main
 ./run.sh
 ```
 
-If `requirements.txt` changed, `run.sh` installs the updates automatically (on Windows: re-run `pip install -r requirements.txt` inside the venv).
+If `requirements.txt` changed, `run.sh` installs the updates automatically.

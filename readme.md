@@ -66,12 +66,38 @@ source .venv/bin/activate   # on Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Install as an app (Linux / GNOME)
+## Install
+
+**Windows 10 or 11**
+
+1. [Download the ZIP](https://github.com/mnavas/videobuilder/archive/refs/heads/main.zip), right-click it, choose **Extract All**, and put the folder where it can stay.
+2. Double-click **install.bat**. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+3. Open **VideoBuilder** from the Start menu.
+
+**Mac**
+
+In Terminal:
 
 ```bash
-./install-desktop.sh            # adds "VideoBuilder" to your app grid (sets up .venv if needed)
-./install-desktop.sh --remove   # removes it again
+curl -fsSL https://github.com/mnavas/videobuilder/archive/main.tar.gz | tar xz && bash videobuilder-main/install.command
 ```
+
+Then press ⌘ Space, type **VideoBuilder** and press Return.
+
+**Linux**
+
+```bash
+git clone https://github.com/mnavas/videobuilder.git
+cd videobuilder
+sudo apt install ffmpeg
+./install-desktop.sh
+```
+
+On Windows and Mac the installer brings its own Python and ffmpeg and keeps everything inside
+this folder (`.tools` and `.venv`). To update, do the same steps again. To take the icon away,
+run `install.bat --remove` or `bash install.command --remove`; then delete the folder.
+
+`./install-desktop.sh --remove` removes it on Linux.
 
 `run.sh` checks the Python environment on every start and rebuilds it with
 `./setup-venv.sh` if it is missing or broken (for example after a system Python

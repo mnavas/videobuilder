@@ -391,10 +391,11 @@
   <h1>Build videos from clips and photos<br/><span class="highlight">on one simple timeline</span></h1>
   <p>Drop in video clips, photos, music, and titles. Drag to arrange, overlap to crossfade, press Space to watch it play — no rendering first — and export to MP4 in landscape, vertical or square. No learning curve, no subscription.</p>
   <div class="hero-actions">
-    <a href="https://github.com/mnavas/videobuilder" class="btn btn-primary">⬇ Get started on GitHub</a>
+    <a href="#install" class="btn btn-primary">⬇ Install it</a>
     <a href="docs/installation.md" class="btn btn-outline">Read the docs</a>
   </div>
   <div class="hero-meta">
+    <span>💻 Windows · Mac · Linux</span>
     <span>🎞 Timeline editing</span>
     <span>🖼 Photo slideshows</span>
     <span>🎵 Music &amp; titles</span>
@@ -516,43 +517,45 @@
   <div class="section-inner">
     <div class="section-label">Installation</div>
     <h2 class="section-title">Up and running in minutes</h2>
-    <p class="section-sub">Python 3.10+, ffmpeg, Linux / macOS / Windows. No build step — clone and run.</p>
+    <p class="section-sub">Pick your computer.</p>
 
-    <div class="steps">
-      <div class="step">
-        <div class="step-num">1</div>
-        <div>
-          <h3>Install ffmpeg</h3>
-          <p>VideoBuilder uses ffmpeg for all media processing. One package-manager command on any OS — see the install guide for your platform.</p>
-        </div>
-      </div>
-      <div class="step">
-        <div class="step-num">2</div>
-        <div>
-          <h3>Clone and run the launcher</h3>
-          <p><code style="color:#C4B5FD;font-family:'JetBrains Mono',monospace;">./run.sh</code> creates the virtual environment and installs PySide6 + Pillow automatically on first use, then starts the app.</p>
-        </div>
-      </div>
-      <div class="step">
-        <div class="step-num">3</div>
-        <div>
-          <h3>Build your first video</h3>
-          <p>The app opens straight into an empty project. Drop photos, videos and music on the media bin, double-click them onto the timeline, press Space to watch, and export. On Linux, <code style="color:#C4B5FD;font-family:'JetBrains Mono',monospace;">./install-desktop.sh</code> adds it to your app grid.</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="code-block">
-      <pre><span class="cm"># Install ffmpeg (Ubuntu/Debian shown; see docs for macOS & Windows)</span>
-sudo apt install ffmpeg
-
-<span class="cm"># Clone the repository</span>
-git clone https://github.com/mnavas/videobuilder.git
+    <!-- install steps per system -->
+    <style>
+.os-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1.1rem;margin-top:2.2rem;text-align:left}
+.os-card{min-width:0;background:#fff;color:#1f2430;border:1px solid #e3e3ea;border-radius:14px;padding:1.35rem 1.4rem;font-size:.92rem;line-height:1.55}
+.os-card h3{font-size:1.1rem;font-weight:700;margin:0 0 .8rem;color:#1f2430}
+.os-card ol{margin:0;padding-left:1.25rem;list-style:decimal}.os-card li{margin:0 0 .65rem;padding-left:.15rem;color:#1f2430}
+.os-card a:not(.os-dl){color:#7C3AED;text-decoration:underline}
+.os-grid a.os-dl{display:inline-block;background:#7C3AED;color:#fff;font-weight:700;padding:.55rem 1rem;border-radius:9px;text-decoration:none}
+.os-grid a.os-dl:hover{filter:brightness(1.08)}
+.os-cmd{display:block;position:relative;margin:.55rem 0 0;background:#0D1117;border-radius:9px;padding:.75rem .85rem 2.7rem}
+.os-cmd code{display:block;background:none;border:0;padding:0;color:#E6EDF3;font:.78rem/1.6 'JetBrains Mono','Geist Mono',ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.os-cmd button{position:absolute;right:.5rem;bottom:.5rem;min-height:32px;background:#30363D;color:#fff;border:0;border-radius:7px;padding:.3rem .8rem;font:600 .78rem system-ui,sans-serif;cursor:pointer}
+.os-cmd button:hover{background:#484F58}
+.os-note{margin-top:1.1rem;font-size:.9rem;line-height:1.6;color:#A9A7B4;max-width:78ch}
+</style>
+    <div class="os-grid">
+      <div class="os-card"><h3>Windows</h3><ol>
+        <li><a class='os-dl' href='https://github.com/mnavas/videobuilder/archive/refs/heads/main.zip'>Download for Windows</a></li>
+        <li>Right-click the file, choose <b>Extract All</b>, and put the folder where it can stay.</li>
+        <li>In the folder, double-click <b>install.bat</b>. If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>.</li>
+        <li>Open <b>VideoBuilder</b> from the Start menu or your desktop.</li>
+      </ol></div>
+      <div class="os-card"><h3>Mac</h3><ol>
+        <li>Open <b>Terminal</b> (press ⌘ Space and type its name).</li>
+        <li>Paste this line and press Return:<span class='os-cmd'><code>curl -fsSL https://github.com/mnavas/videobuilder/archive/main.tar.gz | tar xz &amp;&amp; bash videobuilder-main/install.command</code><button type='button' data-copied='Copied'>Copy</button></span></li>
+        <li>Press ⌘ Space, type <b>VideoBuilder</b> and press Return.</li>
+      </ol></div>
+      <div class="os-card"><h3>Linux</h3><ol>
+        <li>In a terminal:<span class='os-cmd'><code>git clone https://github.com/mnavas/videobuilder.git
 cd videobuilder
-
-<span class="cm"># Run — first launch sets up the venv and dependencies automatically</span>
-./run.sh</pre>
+sudo apt install ffmpeg
+./install-desktop.sh</code><button type='button' data-copied='Copied'>Copy</button></span></li>
+        <li>Open <b>VideoBuilder</b> from your apps.</li>
+      </ol></div>
     </div>
+    <p class="os-note"><b>No setup needed.</b> The installer brings its own Python and ffmpeg and keeps everything inside the app’s folder. The first time takes a few minutes. Windows 10 or 11 (64-bit), macOS 13 or newer. To update, do the same steps again.</p>
+    <script>document.querySelectorAll('.os-cmd button').forEach(b=>b.addEventListener('click',()=>navigator.clipboard.writeText(b.previousElementSibling.textContent).then(()=>{const t=b.textContent;b.textContent=b.dataset.copied;setTimeout(()=>b.textContent=t,1600)})))</script>
 
     <p style="margin-top:2rem;color:var(--gray-400);font-size:0.875rem;">
       For platform-specific packages, manual setup, and troubleshooting see
