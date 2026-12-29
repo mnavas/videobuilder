@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 *.pyc
+
+# what the Windows/Mac installer downloads
+.tools/

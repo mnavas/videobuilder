@@ -5,6 +5,7 @@ import shutil
 import subprocess
 
 from .ffmpeg_export import FfmpegNotFoundError
+from .proc import TEXT
 
 
 def generate_video_thumbnail(video_path: str, out_path: str, at_seconds: float = 0.5) -> None:
@@ -26,6 +27,6 @@ def generate_video_thumbnail(video_path: str, out_path: str, at_seconds: float =
         "error",
         out_path,
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, capture_output=True, **TEXT)
     if result.returncode != 0:
         raise RuntimeError(f"Thumbnail generation failed for {video_path}: {result.stderr.strip()}")

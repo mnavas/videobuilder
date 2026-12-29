@@ -13,6 +13,7 @@ from typing import Callable, Optional
 
 from .media_probe import FfmpegNotFoundError, probe
 from .models import TITLE_SIZES, Clip, ClipType, Project, TrackKind
+from .proc import TEXT
 
 ProgressCallback = Optional[Callable[[float], None]]
 
@@ -60,8 +61,8 @@ def _run_with_progress(cmd: list[str], total_duration: float, on_progress: Progr
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
         bufsize=1,
+        **TEXT,
     )
     time_re = re.compile(r"out_time=(\d+):(\d+):(\d+\.\d+)")
     stderr_lines: list[str] = []

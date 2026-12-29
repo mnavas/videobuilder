@@ -6,6 +6,8 @@ import shutil
 import subprocess
 from typing import Optional
 
+from .proc import QUIET
+
 PEAKS_PER_SECOND = 20
 _RATE = 2000          # decode at a low sample rate: plenty for an envelope
 _cache: dict[str, Optional[list[float]]] = {}
@@ -20,7 +22,7 @@ def peaks(path: str) -> Optional[list[float]]:
         try:
             raw = subprocess.run(
                 ["ffmpeg", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(_RATE),
-                 "-f", "s16le", "-"], capture_output=True, timeout=60).stdout
+                 "-f", "s16le", "-"], capture_output=True, timeout=60, **QUIET).stdout
             samples = array.array("h"); samples.frombytes(raw[: len(raw) // 2 * 2])
             step = _RATE // PEAKS_PER_SECOND
             vals = [max(abs(x) for x in samples[i:i + step]) / 32768.0

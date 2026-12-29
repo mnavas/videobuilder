@@ -7,6 +7,8 @@ import subprocess
 from dataclasses import dataclass
 from typing import Optional
 
+from .proc import TEXT
+
 
 class FfmpegNotFoundError(RuntimeError):
     pass
@@ -43,7 +45,7 @@ def probe(path: str) -> MediaInfo:
         "-show_streams",
         path,
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, capture_output=True, **TEXT)
     if result.returncode != 0:
         raise RuntimeError(f"ffprobe failed for {path}: {result.stderr.strip()}")
 
